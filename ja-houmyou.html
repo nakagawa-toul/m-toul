@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>能美農業協同組合様 法名管理システム | 中川石材</title>
+  <meta name="theme-color" content="#070d18">
+  <link rel="stylesheet" href="css/ja-hud.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="hud-app">
+    <!-- ヘッダー -->
+    <header class="hud-header">
+      <div class="hud-brand">
+        <div class="hud-arc-reactor">🌿</div>
+        <div class="hud-title-wrap">
+          <h1>能美農業協同組合様 法名・戒名管理</h1>
+          <div class="hud-tag">JA HOUMYOU HUD SYSTEM • STANDALONE</div>
+        </div>
+      </div>
+      <div class="hud-actions">
+        <a href="index.html" class="btn-hud btn-hud-back" title="M-toul 全体カンバンへ戻る">
+          ← M-toul カンバン
+        </a>
+        <button id="btnNewHoumyou" class="btn-hud btn-hud-primary">
+          ＋ JA新規登録
+        </button>
+      </div>
+    </header>
+
+    <!-- フィルターバー -->
+    <section class="hud-filter-bar">
+      <div class="hud-chips">
+        <button class="chip active" data-assignee="all">全員</button>
+        <button class="chip" data-assignee="JA担当者">JA担当者</button>
+        <button class="chip" data-assignee="JA中口様">JA中口様</button>
+        <button class="chip" data-assignee="朋">朋</button>
+        <button class="chip" data-assignee="実鶴">実鶴</button>
+        <span style="color: var(--hud-panel-border); margin: 0 4px;">|</span>
+        <button class="chip active" data-status="ongoing">進行中のみ</button>
+        <button class="chip" data-status="completed">完了のみ</button>
+        <button class="chip" data-status="all">すべて</button>
+      </div>
+      <div class="hud-search-box">
+        <span style="margin-right: 6px;">🔍</span>
+        <input type="text" id="hudSearch" placeholder="お客様名、場所、管理番号...">
+      </div>
+    </section>
+
+    <!-- メインカードグリッド -->
+    <main class="hud-container">
+      <div class="hud-cards-grid" id="houmyouCardsGrid">
+        <!-- カードが動的描画されます -->
+      </div>
+    </main>
+
+    <!-- ボトムステータスバー -->
+    <footer class="hud-bottom-bar">
+      <div class="hud-metric total">
+        <span>全JA法名案件:</span>
+        <span class="hud-metric-val" id="hudStatTotal">0</span>
+      </div>
+      <div class="hud-metric ongoing">
+        <span>⚡ 進行中:</span>
+        <span class="hud-metric-val" id="hudStatOngoing">0</span>
+      </div>
+      <div class="hud-metric completed">
+        <span>✅ 請求・完了:</span>
+        <span class="hud-metric-val" id="hudStatDone">0</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- JA法名案件登録モーダル -->
+  <div class="modal-overlay" id="modalNewJA" style="display: none;">
+    <div class="modal-card">
+      <div class="modal-header modal-header-ja">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <span style="font-size: 1.3rem;">🌿</span>
+          <h2>JA法名・戒名 案件の登録</h2>
+        </div>
+        <button class="modal-close" data-close="modalNewJA">✕</button>
+      </div>
+      <form id="formNewJA">
+        <div class="form-section">
+          <div class="ja-preview-banner">
+            <div class="ja-preview-label">生成される案件名フォーマット:</div>
+            <div class="ja-preview-val" id="jaTitlePreview">JA　（お客様名）　（場所）　法名[JA担当者]</div>
+            <div class="ja-preview-sub">💡 自動工程: 書類打合せ(2日) ➔ 原稿作成(3日) ➔ 原稿確認(2日) ➔ 字彫(5日) ➔ 設置(3日) ➔ 請求(1日)</div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="jaClientName">お客様名 / 施主名 <span class="required">*</span></label>
+              <input type="text" id="jaClientName" placeholder="例: 山本 一郎 様" required>
+            </div>
+            <div class="form-group">
+              <label for="jaLocation">場所 / 墓地・霊園名 <span class="required">*</span></label>
+              <input type="text" id="jaLocation" placeholder="例: 寺井町 寺井墓園" required>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="jaAssignee">全体担当（JA窓口・担当者）</label>
+              <select id="jaAssignee">
+                <option value="JA担当者" selected>JA担当者</option>
+                <option value="JA中口様">JA中口様</option>
+                <option value="JA田中様">JA田中様</option>
+                <option value="朋">朋</option>
+                <option value="実鶴">実鶴</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="jaDeadline">期日（納骨予定日）</label>
+              <input type="date" id="jaDeadline">
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="jaStartDate">受注日</label>
+              <input type="date" id="jaStartDate">
+            </div>
+            <div class="form-group">
+              <label for="jaManageId">管理番号</label>
+              <input type="text" id="jaManageId" placeholder="自動採番（例: H-26-01）">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="jaPhone">電話番号</label>
+            <input type="tel" id="jaPhone" placeholder="090-XXXX-XXXX">
+          </div>
+
+          <div class="form-group">
+            <label for="jaDesc">法名・戒名 / 彫刻内容メモ / 特記事項</label>
+            <textarea id="jaDesc" rows="3" placeholder="法名: 釋〇〇、俗名、没年月日、享年、文字色（黒・朱色）、字彫箇所など"></textarea>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close="modalNewJA">キャンセル</button>
+          <button type="submit" class="btn btn-ja">JA法名案件を登録する</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="js/existing-data.js?v=20261205a"></script>
+  <script src="js/ja-houmyou.js?v=20261205a"></script>
+</body>
+</html>

@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>中川石材 M-toul (カンバン＆工程管理)</title>
+  <meta name="description" content="中川石材 自家製カンバン＆スケジュール統合システム M-toul">
+  <meta name="theme-color" content="#1e293b">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="app">
+    <!-- ヘッダー -->
+    <header class="app-header">
+      <div class="header-left">
+        <div class="logo-area">
+          <div class="logo-icon">🪨</div>
+          <div>
+            <h1 class="logo-title">中川石材 M-toul</h1>
+            <span class="logo-subtitle">工程管理・カンバンシステム <span class="badge-status">Web版 (警告なし)</span></span>
+          </div>
+        </div>
+      </div>
+      <div class="header-actions">
+        <a href="ja-houmyou.html" class="btn btn-ja" style="text-decoration: none;" title="能美農業協同組合様 法名管理（HUD専用画面）へ切り替え">
+          <span class="icon">⚡</span> JA法名HUD画面
+        </a>
+        <button id="btnNewJA" class="btn btn-ja" title="JA（農協）法名・戒名案件を追加">
+          <span class="icon">🌿</span> ＋ JA法名案件
+        </button>
+        <button id="btnNewProject" class="btn btn-primary">
+          <span class="icon">＋</span> 新規一般案件
+        </button>
+        <button id="btnCustomers" class="btn btn-secondary" title="顧客台帳・過去案件一覧">
+          <span class="icon">👥</span> 顧客台帳
+        </button>
+        <button id="btnCopyAppUrl" class="btn btn-secondary" title="スマホ・共有用URLをクリップボードにコピー">
+          <span class="icon">📋</span> URLコピー
+        </button>
+        <a id="btnOpenSpreadsheet" href="https://docs.google.com/spreadsheets/d/1ARN1vXWunZd_Bcd-FoCMiul7yh6mvnq05iCztXehUDw/edit?usp=sharing" target="_blank" rel="noopener noreferrer" class="btn btn-secondary" title="Googleスプレッドシート（案件一覧・顧客台帳・工程マスター）を開く" style="text-decoration: none;">
+          <span class="icon">📊</span> スプレッドシート
+        </a>
+        <button id="btnSettings" class="btn btn-secondary" title="設定・Googleドライブ連携">
+          <span class="icon">⚙️</span>
+        </button>
+        <button id="btnBackup" class="btn btn-secondary" title="データバックアップ">
+          <span class="icon">💾</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- サマリーバー -->
+    <section class="summary-bar">
+      <div class="stat-pill">
+        <span class="stat-label">総案件</span>
+        <span class="stat-value" id="statTotal">0</span>
+      </div>
+      <div class="stat-pill stat-ongoing">
+        <span class="stat-label">進行中・着工</span>
+        <span class="stat-value" id="statOngoing">0</span>
+      </div>
+      <div class="stat-pill stat-alert" id="statAlertPill">
+        <span class="stat-label">期限間近・超過</span>
+        <span class="stat-value" id="statAlert">0</span>
+      </div>
+      <div class="stat-pill stat-stale" id="statStalePill" style="cursor: pointer;" title="クリックで動きなし案件を絞り込み">
+        <span class="stat-label">⏱️ 動きなし (7日+)</span>
+        <span class="stat-value" id="statStale">0</span>
+      </div>
+      <div class="stat-pill stat-done">
+        <span class="stat-label">完了・入金済</span>
+        <span class="stat-value" id="statDone">0</span>
+      </div>
+      <div class="sync-status" id="syncStatusIndicator">
+        <span class="sync-dot"></span> <span id="syncStatusText">ローカル高速保存モード</span>
+      </div>
+    </section>
+
+    <!-- コントロールバー（検索・フィルター） -->
+    <section class="controls-bar">
+      <div class="search-box">
+        <span class="search-icon">🔍</span>
+        <input type="text" id="searchInput" placeholder="案件名、お客様名、住所、管理番号で検索...">
+        <button id="btnClearSearch" class="btn-clear" style="display: none;">✕</button>
+      </div>
+      <div class="filter-group">
+        <div class="select-wrapper">
+          <select id="filterAssignee">
+            <option value="all">全体担当: 全員</option>
+          </select>
+        </div>
+        <div class="select-wrapper">
+          <select id="filterBall">
+            <option value="all">⚡ ボール所在: 全て</option>
+            <option value="朋">朋</option>
+            <option value="実鶴">実鶴</option>
+            <option value="お客様">お客様</option>
+            <option value="JA中口様">JA中口様</option>
+            <option value="JA田中様">JA田中様</option>
+            <option value="業者様">業者様</option>
+            <option value="完了">完了</option>
+          </select>
+        </div>
+        <button id="btnAlertFilter" class="btn-filter-toggle">
+          ⚠️ 期限切迫のみ
+        </button>
+        <button id="btnStaleFilter" class="btn-filter-toggle" title="最終更新から一定日数動きがない案件のみ表示">
+          ⏱️ 動きなしのみ
+        </button>
+      </div>
+    </section>
+
+    <!-- カンバンボードエリア -->
+    <main class="kanban-wrapper">
+      <div class="kanban-board" id="kanbanBoard">
+        <!-- 列はJavaScriptで動的生成されます -->
+      </div>
+    </main>
+  </div>
+
+  <!-- 新規案件作成モーダル -->
+  <div class="modal-overlay" id="modalNewProject" style="display: none;">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>新規案件の登録</h2>
+        <button class="modal-close" data-close="modalNewProject">✕</button>
+      </div>
+      <form id="formNewProject">
+        <div class="form-section">
+          <div class="form-group">
+            <label for="newTitle">案件名 <span class="required">*</span></label>
+            <input type="text" id="newTitle" placeholder="例: 能美町 山本様 法名彫刻、佐藤家 墓所新設" required>
+            <div class="template-hint" id="templateHint">
+              💡 案件名に「法名」や「墓所・新設」を含むと自動で工程が生成されます（日曜除外計算）
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="newList">初期リスト（列）</label>
+              <select id="newList">
+                <option value="引き合い">引き合い</option>
+                <option value="決定未着工" selected>決定未着工</option>
+                <option value="契約 短期">契約 短期</option>
+                <option value="契約 中期">契約 中期</option>
+                <option value="工事完了">工事完了</option>
+                <option value="請求済">請求済</option>
+                <option value="入金済み">入金済み</option>
+                <option value="保留">保留</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="newAssignee">担当者</label>
+              <select id="newAssignee">
+                <option value="朋" selected>朋</option>
+                <option value="実鶴">実鶴</option>
+                <option value="共通">共通</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="newStartDate">着工日 / 開始日</label>
+              <input type="date" id="newStartDate">
+            </div>
+            <div class="form-group">
+              <label for="newDeadline">完了予定日（期限）</label>
+              <input type="date" id="newDeadline">
+            </div>
+          </div>
+
+          <div class="form-section-highlight">
+            <div class="form-row">
+              <div class="form-group">
+                <label for="newCurrentOwner">⚡ 現在のボール所在（誰が対応待ちか）</label>
+                <select id="newCurrentOwner">
+                  <option value="朋" selected>朋</option>
+                  <option value="実鶴">実鶴</option>
+                  <option value="お客様">お客様</option>
+                  <option value="JA中口様">JA中口様</option>
+                  <option value="JA田中様">JA田中様</option>
+                  <option value="業者様">業者様</option>
+                  <option value="完了">完了</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="newLastContactDate">🕒 最終連絡日</label>
+                <input type="date" id="newLastContactDate">
+              </div>
+            </div>
+            <div class="form-group" style="margin-bottom: 0;">
+              <label for="newNextAction">🎯 次の対応・アクション内容</label>
+              <input type="text" id="newNextAction" placeholder="例: 見積書作成してLINE送信、現場寸法確認など">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="newClientName">お客様名 / 施主名</label>
+            <input type="text" id="newClientName" placeholder="例: 山本 一郎 様">
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="newPhone">電話番号</label>
+              <input type="tel" id="newPhone" placeholder="090-XXXX-XXXX">
+            </div>
+            <div class="form-group">
+              <label for="newAddress">場所 / 墓地・霊園住所</label>
+              <input type="text" id="newAddress" placeholder="例: 能美市〇〇墓園 区画12-3">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="newDesc">説明・備考・特記事項</label>
+            <textarea id="newDesc" rows="3" placeholder="文字の色、石種、打合せメモなど"></textarea>
+          </div>
+
+          <div class="form-group">
+            <label for="newUrl">Google Drive / 図面リンク</label>
+            <input type="url" id="newUrl" placeholder="https://drive.google.com/...">
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close="modalNewProject">キャンセル</button>
+          <button type="submit" class="btn btn-primary">案件を登録する</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- JA法名案件専用の作成モーダル -->
+  <div class="modal-overlay" id="modalNewJA" style="display: none;">
+    <div class="modal-card">
+      <div class="modal-header modal-header-ja">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <span style="font-size: 1.3rem;">🌿</span>
+          <h2>JA法名・戒名 案件の登録</h2>
+        </div>
+        <button class="modal-close" data-close="modalNewJA">✕</button>
+      </div>
+      <form id="formNewJA">
+        <div class="form-section">
+          <div class="ja-preview-banner">
+            <div class="ja-preview-label">生成される案件名フォーマット:</div>
+            <div class="ja-preview-val" id="jaTitlePreview">JA　（お客様名）　（場所）　法名[JA担当者]</div>
+            <div class="ja-preview-sub">💡 自動工程: 書類打合せ(2日) ➔ 原稿作成(3日) ➔ 原稿確認(2日) ➔ 字彫(5日) ➔ 設置(3日) ➔ 請求(1日)</div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="jaClientName">お客様名 / 施主名 <span class="required">*</span></label>
+              <input type="text" id="jaClientName" placeholder="例: 山本 一郎 様" required>
+            </div>
+            <div class="form-group">
+              <label for="jaLocation">場所 / 墓地・霊園名 <span class="required">*</span></label>
+              <input type="text" id="jaLocation" placeholder="例: 寺井町 寺井墓園" required>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="jaAssignee">全体担当（JA窓口・担当者）</label>
+              <select id="jaAssignee">
+                <option value="JA担当者" selected>JA担当者</option>
+                <option value="JA中口様">JA中口様</option>
+                <option value="JA田中様">JA田中様</option>
+                <option value="朋">朋</option>
+                <option value="実鶴">実鶴</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="jaList">初期リスト（列）</label>
+              <select id="jaList">
+                <option value="引き合い">引き合い</option>
+                <option value="決定未着工" selected>決定未着工</option>
+                <option value="契約 短期">契約 短期</option>
+                <option value="契約 中期">契約 中期</option>
+                <option value="工事完了">工事完了</option>
+                <option value="請求済">請求済</option>
+                <option value="入金済み">入金済み</option>
+                <option value="保留">保留</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="jaStartDate">受注日 / 着工日</label>
+              <input type="date" id="jaStartDate">
+            </div>
+            <div class="form-group">
+              <label for="jaDeadline">期日（納骨予定日・完了希望日）</label>
+              <input type="date" id="jaDeadline">
+            </div>
+          </div>
+
+          <div class="form-section-highlight">
+            <div class="form-row">
+              <div class="form-group">
+                <label for="jaCurrentOwner">⚡ 現在のボール所在（誰が対応すべきか）</label>
+                <select id="jaCurrentOwner">
+                  <option value="JA中口様" selected>JA中口様</option>
+                  <option value="JA田中様">JA田中様</option>
+                  <option value="JA担当者">JA担当者</option>
+                  <option value="朋">朋</option>
+                  <option value="実鶴">実鶴</option>
+                  <option value="お客様">お客様</option>
+                  <option value="業者様">業者様</option>
+                  <option value="完了">完了</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="jaLastContactDate">🕒 最終連絡日</label>
+                <input type="date" id="jaLastContactDate">
+              </div>
+            </div>
+            <div class="form-group" style="margin-bottom: 0;">
+              <label for="jaNextAction">🎯 次の対応・アクション内容</label>
+              <input type="text" id="jaNextAction" placeholder="例: 原稿作成してご家族に確認依頼、字彫り手配">
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="jaManageId">管理番号</label>
+              <input type="text" id="jaManageId" placeholder="自動採番（例: H-26-01）">
+            </div>
+            <div class="form-group">
+              <label for="jaPhone">電話番号</label>
+              <input type="tel" id="jaPhone" placeholder="090-XXXX-XXXX">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="jaDesc">法名・戒名 / 彫刻内容メモ / 特記事項</label>
+            <textarea id="jaDesc" rows="3" placeholder="法名: 釋〇〇、俗名、没年月日、享年、文字色（黒・朱色）、字彫箇所など"></textarea>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close="modalNewJA">キャンセル</button>
+          <button type="submit" class="btn btn-ja">JA法名案件を登録する</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 案件詳細・工程チェックモーダル -->
+  <div class="modal-overlay" id="modalDetail" style="display: none;">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <div class="detail-header-info">
+          <span class="manage-id-badge" id="detailManageId">N000</span>
+          <span class="detail-assignee-badge" id="detailAssigneeBadge">案件担当: 朋</span>
+          <h2 id="detailTitle">案件名</h2>
+        </div>
+        <button class="modal-close" data-close="modalDetail">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <!-- ボール所在・最終連絡・次対応（中に入ると最上部に常時表示） -->
+        <div class="modal-status-banner">
+          <div class="status-banner-grid">
+            <div class="status-field">
+              <label class="status-label">⚡ 現在のボール所在（誰の対応待ちか）</label>
+              <select id="quickCurrentOwner" class="status-select">
+                <option value="朋">朋</option>
+                <option value="実鶴">実鶴</option>
+                <option value="お客様">お客様</option>
+                <option value="JA中口様">JA中口様</option>
+                <option value="JA田中様">JA田中様</option>
+                <option value="業者様">業者様</option>
+                <option value="完了">完了</option>
+              </select>
+            </div>
+            <div class="status-field">
+              <label class="status-label">🕒 最終連絡日</label>
+              <div class="status-input-row">
+                <input type="date" id="quickLastContactDate" class="status-date-input">
+                <button type="button" class="btn btn-sm btn-outline" id="btnQuickContactToday">今日</button>
+              </div>
+            </div>
+            <div class="status-field status-field-action">
+              <label class="status-label">🎯 次の対応・アクション内容</label>
+              <div class="status-input-row">
+                <input type="text" id="quickNextAction" class="status-action-input" placeholder="例: 見積書LINE送信、現場寸法確認など">
+                <button type="button" class="btn btn-sm btn-primary" id="btnSaveQuickStatus">保存</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 上部：タブナビゲーション -->
+        <div class="detail-tabs">
+          <button class="tab-btn active" data-tab="tabTasks">📋 工程・スケジュール</button>
+          <button class="tab-btn" data-tab="tabInfo">ℹ️ 案件・顧客詳細</button>
+          <button class="tab-btn" data-tab="tabHistory">🕒 変更履歴</button>
+        </div>
+
+        <!-- タブ1: 工程管理 -->
+        <div class="tab-pane active" id="tabTasks">
+          <div class="tasks-header-card">
+            <div class="tasks-progress-info">
+              <div class="progress-labels">
+                <span class="progress-title">全体の進捗状況</span>
+                <span class="progress-percent" id="detailProgressPercent">0%</span>
+              </div>
+              <div class="progress-track">
+                <div class="progress-bar" id="detailProgressBar" style="width: 0%;"></div>
+              </div>
+              <div class="progress-counts" id="detailProgressCounts">0 / 0 完了</div>
+            </div>
+            <div class="tasks-actions">
+              <button type="button" class="btn btn-sm btn-outline" id="btnReapplyTemplate">
+                🔄 テンプレート再適用
+              </button>
+              <button type="button" class="btn btn-sm btn-outline" id="btnAddTask">
+                ＋ 工程追加
+              </button>
+            </div>
+          </div>
+
+          <div class="task-list" id="detailTaskList">
+            <!-- 工程アイテムはJSで描画 -->
+          </div>
+        </div>
+
+        <!-- タブ2: 案件・顧客情報 -->
+        <div class="tab-pane" id="tabInfo">
+          <form id="formEditDetail">
+            <div class="form-row">
+              <div class="form-group">
+                <label for="editTitle">案件名</label>
+                <input type="text" id="editTitle" required>
+              </div>
+              <div class="form-group">
+                <label for="editList">カンバン列（リスト）</label>
+                <select id="editList">
+                  <option value="引き合い">引き合い</option>
+                  <option value="決定未着工">決定未着工</option>
+                  <option value="契約 短期">契約 短期</option>
+                  <option value="契約 中期">契約 中期</option>
+                  <option value="工事完了">工事完了</option>
+                  <option value="請求済">請求済</option>
+                  <option value="入金済み">入金済み</option>
+                  <option value="保留">保留</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="editAssignee">担当者</label>
+                <select id="editAssignee">
+                  <option value="朋" selected>朋</option>
+                  <option value="実鶴">実鶴</option>
+                  <option value="JA担当者">JA担当者</option>
+                  <option value="JA中口様">JA中口様</option>
+                  <option value="JA田中様">JA田中様</option>
+                  <option value="共通">共通</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="editDeadline">完了予定日（期限）</label>
+                <input type="date" id="editDeadline">
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="editClientName">お客様名 / 施主名</label>
+                <input type="text" id="editClientName">
+              </div>
+              <div class="form-group">
+                <label for="editPhone">電話番号</label>
+                <div class="input-with-action">
+                  <input type="tel" id="editPhone">
+                  <a href="#" id="btnCallPhone" class="btn-input-action" target="_blank" title="電話をかける">📞 発信</a>
+                </div>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="editAddress">場所 / 墓地・霊園住所</label>
+              <div class="input-with-action">
+                <input type="text" id="editAddress">
+                <a href="#" id="btnMapSearch" class="btn-input-action" target="_blank" title="マップで開く">🗺️ 地図</a>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="editDesc">📝 説明・備考・返事・対応履歴メモ</label>
+              <textarea id="editDesc" rows="4" placeholder="お客様への返事内容、進捗メモ、特記事項など"></textarea>
+            </div>
+
+            <div class="form-group">
+              <label for="editUrl">Google Drive / 図面リンク</label>
+              <div class="input-with-action">
+                <input type="url" id="editUrl" placeholder="https://drive.google.com/...">
+                <a href="#" id="btnOpenUrl" class="btn-input-action" target="_blank" title="リンクを開く">↗ 開く</a>
+              </div>
+            </div>
+
+            <div class="form-actions-inline">
+              <button type="submit" class="btn btn-primary">変更を保存</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- タブ3: 履歴 -->
+        <div class="tab-pane" id="tabHistory">
+          <div class="history-timeline" id="detailHistoryList">
+            <!-- 履歴リスト -->
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer modal-footer-between">
+        <button type="button" class="btn btn-danger-outline" id="btnDeleteProject">
+          🗑️ この案件を削除
+        </button>
+        <button type="button" class="btn btn-secondary" data-close="modalDetail">閉じる</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 設定＆クラウド同期モーダル -->
+  <div class="modal-overlay" id="modalSettings" style="display: none;">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>設定 ＆ Googleドライブ連携</h2>
+        <button class="modal-close" data-close="modalSettings">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="settings-card">
+          <h3>☁️ Googleドライブ（スプレッドシート）自動同期</h3>
+          <p class="settings-desc">
+            作成したスプレッドシートのWebアプリURL（<code>https://script.google.com/macros/s/.../exec</code>）を貼り付けると、入力・移動した案件データが自動的にGoogleドライブに保存されます。
+          </p>
+          <div class="form-group">
+            <label for="cfgGasUrl">Google Apps Script WebアプリURL</label>
+            <input type="url" id="cfgGasUrl" placeholder="https://script.google.com/macros/s/AKfycb.../exec">
+          </div>
+          <div class="form-actions-inline" style="gap: 8px; flex-wrap: wrap;">
+            <button type="button" class="btn btn-primary" id="btnSaveGas">URLを保存して読込</button>
+            <button type="button" class="btn btn-outline" id="btnFetchFromDrive">☁️ ドライブから読込</button>
+            <button type="button" class="btn btn-outline" id="btnPushToDrive">⬆️ この端末からドライブへ送信</button>
+            <button type="button" class="btn btn-secondary" id="btnClearGas">解除</button>
+          </div>
+          <div style="margin-top: 10px;">
+            <a href="https://docs.google.com/spreadsheets/d/1ARN1vXWunZd_Bcd-FoCMiul7yh6mvnq05iCztXehUDw/edit?usp=sharing" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline" style="text-decoration: none;">
+              📊 連携中のGoogleスプレッドシートを直接開く ↗
+            </a>
+          </div>
+        </div>
+
+        <div class="settings-card">
+          <h3>⏱️ 動きなし（滞留）アラート設定</h3>
+          <p class="settings-desc">案件カードが更新されずに指定日数を超えた場合、カードに警告マークを表示します。</p>
+          <div class="form-group" style="display: flex; align-items: center; gap: 10px;">
+            <label for="cfgStaleDays" style="margin: 0; white-space: nowrap;">警告を出す未更新日数:</label>
+            <input type="number" id="cfgStaleDays" min="1" max="90" value="7" style="max-width: 90px; text-align: center;"> 日
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnSaveStaleDays">日数を保存</button>
+        </div>
+
+        <div class="settings-card">
+          <h3>👥 担当者リスト設定</h3>
+          <div class="form-group">
+            <label for="cfgAssignees">登録されている担当者（カンマ区切り）</label>
+            <input type="text" id="cfgAssignees" value="実鶴, 朋, 共通">
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnSaveAssignees">担当者を保存</button>
+        </div>
+
+        <div class="settings-card">
+          <h3>📋 基本工程テンプレート（自動展開マスター）</h3>
+          <p class="settings-desc">
+            案件名のタイトルに含まれるキーワード（「法名」「墓所」「新設」など）に応じて自動展開される基本工程セットです。
+            Googleスプレッドシートの「工程マスター」シートに行を追加・編集すると自動連動されるほか、下のボタンから直接画面上で編集・追加することも可能です。
+          </p>
+          <div id="cfgTemplateList" class="cfg-template-list" style="display: flex; flex-direction: column; gap: 8px; margin: 10px 0;">
+            <!-- JSで各キーワードの工程一覧を描画 -->
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnEditTemplateJson">📝 テンプレートの基本工程を編集</button>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close="modalSettings">閉じる</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- データバックアップ・復元モーダル -->
+  <div class="modal-overlay" id="modalBackup" style="display: none;">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>データバックアップ・復元</h2>
+        <button class="modal-close" data-close="modalBackup">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="backup-card" style="border: 1px solid #10b981; background: rgba(16, 185, 129, 0.08);">
+          <h3 style="color: #10b981;">⚡ スマホ ➔ PC 直接完全同期（コピー＆ペースト）</h3>
+          <p class="settings-desc">ファイル不要！スマホでコピーして、パソコンで貼り付けるだけで、端末内のすべてのデータ（動きなしアラート・更新日含む全103件）を一瞬で100%完全同期できます。</p>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button type="button" class="btn btn-ja" id="btnCopyDataClipboard">
+              📋 この端末の全データをコピー
+            </button>
+            <button type="button" class="btn btn-primary" id="btnPasteDataSync">
+              📥 コピーしたデータを貼り付けて同期
+            </button>
+          </div>
+        </div>
+
+        <div class="backup-card">
+          <h3>📥 データの書き出し（バックアップ・スプレッドシート用）</h3>
+          <p class="settings-desc">全案件データをJSONファイルや、Googleスプレッドシートに直接読み込めるCSV形式でダウンロードできます。</p>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button type="button" class="btn btn-primary" id="btnExportJson">
+              💾 バックアップ保存 (.json)
+            </button>
+            <button type="button" class="btn btn-secondary" id="btnExportCsv">
+              📊 スプレッドシート用CSV保存 (.csv)
+            </button>
+          </div>
+        </div>
+
+        <div class="backup-card">
+          <h3>📤 データの復元（インポート）</h3>
+          <p class="settings-desc">保存したJSONファイルを読み込んでデータを復元します。</p>
+          <input type="file" id="importFileInput" accept=".json" style="display: none;">
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button type="button" class="btn btn-secondary" id="btnTriggerImport">
+              📂 バックアップファイルを選択
+            </button>
+            <button type="button" class="btn btn-outline" id="btnRestoreOriginal49">
+              🔄 最新マスターデータ（全103件）を再ロード
+            </button>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close="modalBackup">閉じる</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 顧客台帳モーダル -->
+  <div class="modal-overlay" id="modalCustomers" style="display: none;">
+    <div class="modal-card" style="max-width: 960px; width: 95%;">
+      <div class="modal-header">
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <h2>👥 顧客台帳・過去案件一覧</h2>
+          <span id="customerCountBadge" class="badge-status">0件</span>
+        </div>
+        <button class="modal-close" data-close="modalCustomers">✕</button>
+      </div>
+      <div class="modal-body">
+        <div style="display: flex; gap: 10px; flex-wrap: wrap; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+          <input type="text" id="customerSearchInput" placeholder="🔍 顧客名、ご住所、電話番号、案件名でリアルタイム絞り込み..." style="flex: 1; min-width: 250px; padding: 8px 12px; background: #0f172a; border: 1px solid #334155; border-radius: 6px; color: #fff;">
+          <div style="display: flex; gap: 8px;">
+            <button type="button" class="btn btn-secondary btn-sm" id="btnExportCustomerCsv">📊 顧客台帳CSV出力</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnCopyCustomerTsv">📋 スプレッドシート用コピー</button>
+          </div>
+        </div>
+
+        <div class="customer-table-container">
+          <table class="customer-table">
+            <thead>
+              <tr>
+                <th style="width: 18%;">顧客名 / 宛名</th>
+                <th style="width: 24%;">ご住所</th>
+                <th style="width: 15%;">お電話番号</th>
+                <th style="width: 31%;">過去・関連案件一覧（クリックで詳細）</th>
+                <th style="width: 12%;">最終対応日</th>
+              </tr>
+            </thead>
+            <tbody id="customerTableBody">
+              <!-- JSで描画 -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close="modalCustomers">閉じる</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/existing-data.js?v=20261205a"></script>
+  <script src="js/app.js?v=20261205a"></script>
+</body>
+</html>
